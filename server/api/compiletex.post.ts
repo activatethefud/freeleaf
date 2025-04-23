@@ -21,7 +21,7 @@ export default defineEventHandler(async (event) => {
     await fs.writeFile(texFilePath, texSource);
 
     await new Promise<void>((resolve, reject) => {
-        const proc = spawn('pdflatex', [
+        const proc = spawn('xelatex', [
             '-interaction=nonstopmode',
             '-halt-on-error',
             'input.tex'

@@ -10,17 +10,10 @@
             return {
                 welcome: "Hello world",
                 texSource: "",
-                llmOutput: "",
-                pdfBinary: ""
+                pdfBinary: "",
+                llmPrompt: "",
+                llmResponseLoaded: true
             }
-        },
-
-        mounted() {
-            // Load Bootstrap CSS only when this component mounts
-            const link = document.createElement('link')
-            link.href = 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css'
-            link.rel = 'stylesheet'
-            document.head.appendChild(link)
         },
 
         methods: {
@@ -34,23 +27,29 @@
                 this.pdfBinary = data.value;
             },
 
-            sendPromptToLLM() {
+            async sendPromptToLlm() {
+                this.llmResponseLoaded = false;
 
+                const { data } = await useFetch("/api/llmgenerate", {
+                    method: "post",
+                    body: {
+                       llmPrompt: this.llmPrompt
+                    }
+                })
+
+                this.texSource = data.value;
+                this.llmResponseLoaded = true;
             },
             
-            async greet() {
-                const { data }= await useFetch("/api/greet")
-                console.log(data.value);
-            }
-
         }
     }
 </script>
 
 <template>
-    <nav class="navbar navbar-expand-sm navbar-light bg-primary">
+    <nav class="navbar navbar-expand-sm navbar-light bg-primary sticky-top">
         <div class="container-fluid">
             <a @click="compileTexSource" class="btn btn-secondary btn-md " role="button">Compile Tex</a>
+            
         </div>
     </nav>
     <div class="container-fluid">
@@ -60,13 +59,17 @@
                 
                 <div>
                     <p>Tex Source</p>
-                    <textarea class="form-control" rows=30 v-model="texSource"></textarea>
+                    <MonacoEditor v-model="texSource" lang="latex" :style="{ height: '500px'}"/>
                 </div>
 
                 <div class="mb-3">
                     <p>LLM Input</p>
-                    <textarea class="form-control" rows=5></textarea>        
-                    <a @click="greet" class="btn btn-primary btn-md mx-1" href="#" role="button">LLM Generate</a>
+                    <textarea class="form-control mb-3" rows=5 v-model="llmPrompt"></textarea>
+                    <div class="row align-items-center">
+                        <a @click="sendPromptToLlm" class="btn btn-primary btn-md mx-1 col-3" role="button">LLM Generate</a>
+                        <div v-if="!llmResponseLoaded" class="spinner-border" role="status"></div>
+                    </div>
+
                 </div>
                 
             </div>
