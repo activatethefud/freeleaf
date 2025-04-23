@@ -1,5 +1,5 @@
 <template>
   <div>
-    <NuxtPage/>
+    <BasicAuth><NuxtPage/></BasicAuth>
   </div>
 </template>
