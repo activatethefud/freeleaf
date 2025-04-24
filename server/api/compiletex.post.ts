@@ -20,35 +20,45 @@ export default defineEventHandler(async (event) => {
     const texFilePath = join(workdir, "input.tex");
     await fs.writeFile(texFilePath, texSource);
 
-    await new Promise<void>((resolve, reject) => {
-        const proc = spawn('xelatex', [
-            '-interaction=nonstopmode',
-            '-halt-on-error',
-            'input.tex'
-        ],{
-            cwd: workdir,
-            stdio: ['ignore','pipe','pipe']
+    function compileDocument() {
+        return new Promise<{stdout: string, stderr: string}>((resolve, reject) => {
+            const proc = spawn('xelatex', [
+                '-interaction=nonstopmode',
+                '-halt-on-error',
+                'input.tex'
+            ],{
+                cwd: workdir,
+                stdio: ['ignore','pipe','pipe']
+            })
+
+            let stdout = '';
+            let stderr = '';
+            proc.stdout?.on('data', d => { stdout += d.toString() });
+            proc.stderr?.on('data', d => { stderr += d.toString() });
+
+            proc.on('exit', (code) => {
+                if(code === 0) {
+                    resolve({ stdout, stderr });
+                } else {
+                    reject(new Error(
+                        'pdflatex failed (exit ' + code + ')\n' + 
+                        'STDOUT:\n' + stdout + 'STDERR:\n' + stderr
+                    ))
+                }
+
+            })
         })
+    }
 
-        let stdout = '';
-        let stderr = '';
-        proc.stdout?.on('data', d => { stdout += d.toString() });
-        proc.stderr?.on('data', d => { stderr += d.toString() });
+    const has_table_of_contents = texSource.search("tableofcontents") != -1;
 
-        proc.on('exit', (code) => {
-            if(code === 0) {
-                resolve();
-            } else {
-                reject(new Error(
-                    'pdflatex failed (exit ' + code + ')\n' + 
-                    'STDOUT:\n' + stdout + 'STDERR:\n' + stderr
-                ))
-            }
-
-        })
-    })
-
-    const pdfPath = join(workdir, 'input.pdf');
+    if(has_table_of_contents) {
+        // Double compile pass for table of contents
+        await compileDocument();
+    }
+    
+    const { stdout, stderr } = await compileDocument();
+        const pdfPath = join(workdir, 'input.pdf');
     let pdf : Buffer;
     try {
         pdf = await fs.readFile(pdfPath);
