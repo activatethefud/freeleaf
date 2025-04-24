@@ -8,6 +8,9 @@ export default defineNuxtConfig({
   css: ['~/assets/styles/main.scss'],
   app: {
     head: {
+      link: [
+        { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' }
+      ],
       title: 'FreeLeaf'
     }
   }

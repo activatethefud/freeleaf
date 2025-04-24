@@ -13,7 +13,10 @@ export default defineEventHandler(async (event) => {
     try {
         response = await client.responses.create({
             model: process.env.OPENAI_GPT_MODEL as string,
-            instructions: 'You are a bot that only generates latex code output. Do not output any surrounding markdown.',
+            instructions: 'You are a bot that only generates latex code output. \
+                           Do not output any surrounding markdown. \
+                           Make sure to output correct latex code.\
+                           The compiling engine is xelatex.',
             input: llmPrompt
         })
     }

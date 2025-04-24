@@ -58,7 +58,7 @@ export default defineEventHandler(async (event) => {
     }
     
     const { stdout, stderr } = await compileDocument();
-        const pdfPath = join(workdir, 'input.pdf');
+    const pdfPath = join(workdir, 'input.pdf');
     let pdf : Buffer;
     try {
         pdf = await fs.readFile(pdfPath);
