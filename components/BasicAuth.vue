@@ -1,4 +1,6 @@
 <script>
+    import CryptoJSW from '@originjs/crypto-js-wasm';
+
     export default {
         name: "BasicAuth",
         data() {
@@ -6,23 +8,23 @@
                 loggedIn: false,
                 formUsername: "",
                 formPassword: "",
-                users: [
-                    {
-                        username: "nikola",
-                        password: "djinabakic"
-                    }
-                ]
             }
         },
 
         methods: {
-            login() {
-                for(let user of this.users) {
-                    if(user.username == this.formUsername && user.password == this.formPassword) {
-                        this.loggedIn = true;
-                        return;
+            async login() {
+                await CryptoJSW.SHA256.loadWasm();
+
+                const { data } = await useFetch("/api/auth", {
+                    method: "post",
+                    body: {
+                        username: this.formUsername,
+                        password: CryptoJSW.SHA256(this.formPassword).toString()
                     }
-                }
+                })
+
+                this.loggedIn = data.value;
+                
             }
         }
     }
