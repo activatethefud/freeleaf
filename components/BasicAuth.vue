@@ -36,7 +36,7 @@
         <div class="container">
             <h3>Please login</h3>
             <div class="card m-3 p-3" style="width:18rem;">
-                <form @submit.prevent="login">
+                <form @submit.prevent="login" method="POST" action="javascript:void(0);">
                     <div class="form-group">
                         <label for="username">Username</label>
                         <input class="form-control" name="username" type="text" v-model="formUsername" required>
