@@ -1,8 +1,10 @@
-FROM debian:bookworm-slim
+FROM ubuntu:jammy
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y \
-    wget gnupg \
+    software-properties-common \
+    && add-apt-repository -y universe \
+    && apt-get update && apt-get install -y \
     nodejs npm \
     texlive-xelatex \
     && apt-get clean \
