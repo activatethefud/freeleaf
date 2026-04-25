@@ -1,6 +1,8 @@
 FROM ubuntu:jammy
 WORKDIR /app
 
+ENV DEBIAN_FRONTEND=noninteractive
+
 RUN apt-get update && apt-get install -y \
     texlive-xetex \
     && apt-get clean \
