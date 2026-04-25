@@ -41,7 +41,7 @@ export default defineEventHandler(async (event) => {
                     resolve({ stdout, stderr });
                 } else {
                     reject(new Error(
-                        'pdflatex failed (exit ' + code + ')\n' + 
+                        'xelatex failed (exit ' + code + ')\n' +
                         'STDOUT:\n' + stdout + 'STDERR:\n' + stderr
                     ))
                 }
@@ -56,15 +56,32 @@ export default defineEventHandler(async (event) => {
         // Double compile pass for table of contents
         await compileDocument();
     }
-    
-    const { stdout, stderr } = await compileDocument();
+
+    let stdout = '';
+    let stderr = '';
+    try {
+        const result = await compileDocument();
+        stdout = result.stdout;
+        stderr = result.stderr;
+    } catch (e) {
+        const errorInfo = {
+            message: (e as Error).message,
+            stdout: stdout,
+            stderr: stderr
+        };
+        throw createError({
+            statusCode: 500,
+            statusMessage: JSON.stringify(errorInfo)
+        });
+    }
+
     const pdfPath = join(workdir, 'input.pdf');
     let pdf : Buffer;
     try {
         pdf = await fs.readFile(pdfPath);
     }
     catch(e) {
-        throw createError({statusCode: 500, statusMessage: "Coult not read PDF" + (e as any).message});
+        throw createError({statusCode: 500, statusMessage: "Could not read PDF: " + (e as any).message});
     }
 
     fs.rm(workdir, {recursive:true, force: true}).catch(() => {});

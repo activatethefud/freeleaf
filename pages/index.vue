@@ -68,7 +68,21 @@
                     });
 
                     if (error.value) {
-                        throw new Error(error.value.statusMessage || "Compilation failed");
+                        let errorMsg = error.value.statusMessage || "Compilation failed";
+                        let latexLogs = "";
+
+                        try {
+                            const errorInfo = JSON.parse(errorMsg);
+                            errorMsg = errorInfo.message || errorMsg;
+                            latexLogs = errorInfo.stderr || errorInfo.stdout || "";
+                        } catch (parseErr) {
+                            // Not JSON, use as-is
+                        }
+
+                        if (latexLogs) {
+                            this.log("LaTeX stderr: " + latexLogs.substring(0, 500), "error");
+                        }
+                        throw new Error(errorMsg);
                     }
 
                     this.pdfBinary = data.value;
