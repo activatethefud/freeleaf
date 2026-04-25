@@ -5,9 +5,19 @@ Nuxt 3 + Vue 3 LaTeX editor with LLM generation.
 ## Commands
 
 ```bash
-npm run dev      # Start dev server at http://localhost:3000
-npm run build    # Production build
-npm run preview # Preview production build
+npm run dev        # Start dev server at http://localhost:3000
+npm run build     # Production build
+npm run preview   # Preview production build
+npm run test      # Run tests in watch mode
+npm run test:run  # Run tests once
+```
+
+## Docker
+
+```bash
+docker-compose up --build    # Build and start
+docker-compose up            # Start (after first build)
+docker-compose down         # Stop
 ```
 
 ## Architecture
@@ -15,16 +25,17 @@ npm run preview # Preview production build
 - **Frontend**: Single-page app (`pages/index.vue`) with Monaco editor
 - **Backend**: 3 API routes in `server/api/`:
   - `auth.post.ts` - Basic auth (demo gate: user `nikola`, password hashed with SHA256)
-  - `llmgenerate.post.ts` - OpenAI LLM generation
+  - `llmgenerate.post.ts` - OpenRouter LLM generation
   - `compiletex.post.ts` - LaTeX compilation via xelatex
 
 ## Key Files
 
 - `nuxt.config.ts` - Nuxt config with monaco-editor module
 - `assets/styles/main.scss` - Bootstrap SCSS import
-- `Dockerfile` - Deploys `.output` to port 3000
+- `Dockerfile` / `Dockerfile.dev` - Container images
+- `docker-compose.yml` - Docker compose for dev
 
-## Dependencies
+## Environment Variables
 
-- `xelatex` required on system for PDF compilation
-- OpenAI env vars: `OPENAI_KEY`, `OPENAI_GPT_MODEL` (see `.env`)
+- `OPENROUTER_KEY` - OpenRouter API key (get from openrouter.ai)
+- Models defined in frontend (`pages/index.vue`)
