@@ -17,8 +17,15 @@
                 availableModels: [
                     { value: "google/gemma-3-27b-it", label: "Gemma 3 27B (free)" },
                     { value: "deepseek/deepseek-r1", label: "DeepSeek R1 (free)" },
-                    { value: "qwen/qwen-3-32b", label: "Qwen 3 32B (free)" }
-                ]
+                    { value: "qwen/qwen-3-32b", label: "Qwen 3 32B (free)" },
+                    { value: "anthropic/claude-3.5-sonnet", label: "Claude 3.5 Sonnet" },
+                    { value: "openai/gpt-4o", label: "GPT-4o" },
+                    { value: "openai/gpt-4o-mini", label: "GPT-4o Mini" },
+                    { value: "meta-llama/llama-3.1-405b-instruct", label: "Llama 3.1 405B" },
+                    { value: "mistralai/mistral-large", label: "Mistral Large" },
+                    { value: "custom", label: "Custom model..." }
+                ],
+                customModel: ""
             }
         },
 
@@ -36,11 +43,13 @@
             async sendPromptToLlm() {
                 this.llmResponseLoaded = false;
 
+                const model = this.selectedModel === 'custom' ? this.customModel : this.selectedModel;
+
                 const { data } = await useFetch("/api/llmgenerate", {
                     method: "post",
                     body: {
                         llmPrompt: this.llmPrompt,
-                        model: this.selectedModel
+                        model: model
                     }
                 })
 
@@ -51,6 +60,8 @@
             async llmIterate() {
                 this.llmResponseLoaded = false;
 
+                const model = this.selectedModel === 'custom' ? this.customModel : this.selectedModel;
+
                 const prompt = this.texSource
                     ? `Here is the current LaTeX:\n\`\`\`latex\n${this.texSource}\n\`\`\`\n\nUser prompt: ${this.llmPrompt}`
                     : this.llmPrompt;
@@ -59,7 +70,7 @@
                     method: "post",
                     body: {
                         llmPrompt: prompt,
-                        model: this.selectedModel
+                        model: model
                     }
                 })
 
@@ -119,6 +130,13 @@
                   {{ model.label }}
                 </option>
               </select>
+              <input
+                v-if="selectedModel === 'custom'"
+                type="text"
+                class="form-control mt-2"
+                v-model="customModel"
+                placeholder="e.g. anthropic/claude-3-opus"
+              />
             </div>
             <textarea
               class="form-control mb-3"
