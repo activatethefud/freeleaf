@@ -1,18 +1,28 @@
 describe('Auth Logic', () => {
-    const users = [
-        {
-            username: "nikola",
-            password: "REMOVED_SECRET_HASH"
-        }
-    ]
-
     function validateAuth(username: string, password: string): boolean {
+        const users = [
+            { username: "nikola", password: "REMOVED_SECRET_HASH" }
+        ]
         for (const user of users) {
             if (user.username === username && user.password === password) {
                 return true
             }
         }
         return false
+    }
+
+    function parseUsersFromEnv(usersEnv: string): Array<{username: string, password: string}> {
+        const users: Array<{username: string, password: string}> = []
+        if (!usersEnv) return []
+
+        const userLines = usersEnv.split(',')
+        for (const line of userLines) {
+            const [username, password] = line.split(':')
+            if (username && password) {
+                users.push({ username: username.trim(), password: password.trim() })
+            }
+        }
+        return users
     }
 
     it('returns true for valid credentials', () => {
@@ -58,5 +68,50 @@ describe('Auth Logic', () => {
         expect(validateMulti('admin', 'hash1')).toBe(true)
         expect(validateMulti('user1', 'hash2')).toBe(true)
         expect(validateMulti('admin', 'wrong')).toBe(false)
+    })
+})
+
+describe('User Parsing from Env', () => {
+    function parseUsersFromEnv(usersEnv: string): Array<{username: string, password: string}> {
+        const users: Array<{username: string, password: string}> = []
+        if (!usersEnv) return []
+
+        const userLines = usersEnv.split(',')
+        for (const line of userLines) {
+            const [username, password] = line.split(':')
+            if (username && password) {
+                users.push({ username: username.trim(), password: password.trim() })
+            }
+        }
+        return users
+    }
+
+    it('parses empty env to empty array', () => {
+        expect(parseUsersFromEnv('')).toEqual([])
+    })
+
+    it('parses single user', () => {
+        const users = parseUsersFromEnv('nikola:hash123')
+        expect(users).toEqual([{ username: 'nikola', password: 'hash123' }])
+    })
+
+    it('parses multiple users', () => {
+        const users = parseUsersFromEnv('nikola:hash1,admin:hash2,user:hash3')
+        expect(users.length).toBe(3)
+        expect(users[0]).toEqual({ username: 'nikola', password: 'hash1' })
+        expect(users[1]).toEqual({ username: 'admin', password: 'hash2' })
+        expect(users[2]).toEqual({ username: 'user', password: 'hash3' })
+    })
+
+    it('trims whitespace from credentials', () => {
+        const users = parseUsersFromEnv(' nikola : hash123 ')
+        expect(users).toEqual([{ username: 'nikola', password: 'hash123' }])
+    })
+
+    it('skips invalid entries (no colon)', () => {
+        const users = parseUsersFromEnv('nikola:hash1,invalid-entry,admin:hash2')
+        expect(users.length).toBe(2)
+        expect(users[0].username).toBe('nikola')
+        expect(users[1].username).toBe('admin')
     })
 })

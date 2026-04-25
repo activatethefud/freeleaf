@@ -9,4 +9,5 @@ services:
       - "3000:3000"
     environment:
       - OPENROUTER_KEY=${OPENROUTER_KEY}
+      - USERS=${USERS}
     restart: unless-stopped
