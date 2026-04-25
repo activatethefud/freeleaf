@@ -1,7 +1,5 @@
-FROM ubuntu:jammy
+FROM node:20-slim
 WORKDIR /app
-
-ENV DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update && apt-get install -y \
     texlive-xetex \
