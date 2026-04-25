@@ -12,7 +12,13 @@
                 texSource: "",
                 pdfBinary: "",
                 llmPrompt: "",
-                llmResponseLoaded: true
+                llmResponseLoaded: true,
+                selectedModel: "google/gemma-3-27b-it",
+                availableModels: [
+                    { value: "google/gemma-3-27b-it", label: "Gemma 3 27B (free)" },
+                    { value: "deepseek/deepseek-r1", label: "DeepSeek R1 (free)" },
+                    { value: "qwen/qwen-3-32b", label: "Qwen 3 32B (free)" }
+                ]
             }
         },
 
@@ -33,14 +39,34 @@
                 const { data } = await useFetch("/api/llmgenerate", {
                     method: "post",
                     body: {
-                       llmPrompt: this.llmPrompt
+                        llmPrompt: this.llmPrompt,
+                        model: this.selectedModel
                     }
                 })
 
                 this.texSource = data.value;
                 this.llmResponseLoaded = true;
             },
-            
+
+            async llmIterate() {
+                this.llmResponseLoaded = false;
+
+                const prompt = this.texSource
+                    ? `Here is the current LaTeX:\n\`\`\`latex\n${this.texSource}\n\`\`\`\n\nUser prompt: ${this.llmPrompt}`
+                    : this.llmPrompt;
+
+                const { data } = await useFetch("/api/llmgenerate", {
+                    method: "post",
+                    body: {
+                        llmPrompt: prompt,
+                        model: this.selectedModel
+                    }
+                })
+
+                this.texSource = data.value;
+                this.llmResponseLoaded = true;
+            },
+
         }
     }
 </script>
@@ -82,6 +108,18 @@
             <h5 class="mb-0">LLM Input</h5>
           </div>
           <div class="card-body">
+            <div class="mb-3">
+              <label class="form-label">Model</label>
+              <select class="form-select" v-model="selectedModel">
+                <option
+                  v-for="model in availableModels"
+                  :key="model.value"
+                  :value="model.value"
+                >
+                  {{ model.label }}
+                </option>
+              </select>
+            </div>
             <textarea
               class="form-control mb-3"
               rows="5"
@@ -95,6 +133,15 @@
                 type="button"
               >
                 LLM Generate
+              </button>
+              <button
+                @click="llmIterate"
+                class="btn btn-outline-primary me-3"
+                type="button"
+                :disabled="!texSource"
+                title="Iterate on current LaTeX"
+              >
+                LLM Iterate
               </button>
               <div
                 v-if="!llmResponseLoaded"
