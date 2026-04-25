@@ -13,10 +13,7 @@ export default defineEventHandler(async (event) => {
     try {
         response = await client.responses.create({
             model: model || 'google/gemma-3-27b-it',
-            instructions: 'You are a bot that only generates latex code output. \
-                           Do not output any surrounding markdown. \
-                           Make sure to output correct latex code.\
-                           The compiling engine is xelatex.',
+            instructions: 'You are a LaTeX code generator. Output ONLY raw LaTeX code - no explanations, no markdown, no code blocks, no preamble like "Here is the LaTeX:". Start directly with \\documentclass or the first LaTeX command. The compiling engine is xelatex. If the user asks for anything other than LaTeX generation, politely decline.',
             input: llmPrompt
         })
     }
