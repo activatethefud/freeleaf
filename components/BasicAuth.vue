@@ -8,12 +8,22 @@
                 loggedIn: false,
                 formUsername: "",
                 formPassword: "",
+                wasmLoaded: false,
+                wasmLoading: true
             }
+        },
+
+        async mounted() {
+            await CryptoJSW.SHA256.loadWasm();
+            this.wasmLoaded = true;
+            this.wasmLoading = false;
         },
 
         methods: {
             async login() {
-                await CryptoJSW.SHA256.loadWasm();
+                if (!this.wasmLoaded) {
+                    return;
+                }
 
                 const { data } = await useFetch("/api/auth", {
                     method: "post",
@@ -24,7 +34,7 @@
                 })
 
                 this.loggedIn = data.value;
-                
+
             }
         }
     }
@@ -48,7 +58,15 @@
                     </div>
 
                     <input type="submit" hidden/>
-                    <a @click="login" class="btn btn-primary btn-md mt-3" role="button">Login</a>
+                    <a
+                        @click="login"
+                        class="btn btn-primary btn-md mt-3"
+                        role="button"
+                        :class="{ 'disabled': wasmLoading }"
+                    >
+                        <span v-if="wasmLoading">Loading...</span>
+                        <span v-else>Login</span>
+                    </a>
 
                 </form>
             </div>
