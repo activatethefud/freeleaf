@@ -8,8 +8,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - OPENAI_KEY=${OPENAI_KEY}
-      - OPENAI_GPT_MODEL=${OPENAI_GPT_MODEL}
+      - OPENROUTER_KEY=${OPENROUTER_KEY}
     volumes:
       - .:/app
       - /app/node_modules
