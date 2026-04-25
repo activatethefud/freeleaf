@@ -3,16 +3,16 @@ import { createHash } from 'crypto'
 
 export default defineEventHandler(async (event) => {
     const query = getQuery(event)
-    const password = query.password as string
+    const str = query.string as string
 
-    if (!password) {
+    if (!str) {
         throw createError({
             statusCode: 400,
-            statusMessage: "Missing 'password' query parameter"
+            statusMessage: "Missing 'string' query parameter"
         })
     }
 
-    const hash = createHash('sha256').update(password).digest('hex')
+    const hash = createHash('sha256').update(str).digest('hex')
 
     return { hash }
 })
