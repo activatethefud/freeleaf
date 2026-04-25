@@ -2,6 +2,20 @@
     textarea {
         width: 100%;
     }
+    .log-entry {
+        font-family: monospace;
+        font-size: 12px;
+        padding: 2px 0;
+    }
+    .log-entry.error {
+        color: #dc3545;
+    }
+    .log-entry.success {
+        color: #198754;
+    }
+    .log-entry.info {
+        color: #0dcaf0;
+    }
 </style>
 
 <script>
@@ -13,6 +27,7 @@
                 pdfBinary: "",
                 llmPrompt: "",
                 llmResponseLoaded: true,
+                compileLoading: false,
                 selectedModel: "google/gemma-3-27b-it",
                 availableModels: [
                     { value: "google/gemma-3-27b-it", label: "Gemma 3 27B (free)" },
@@ -25,57 +40,117 @@
                     { value: "mistralai/mistral-large", label: "Mistral Large" },
                     { value: "custom", label: "Custom model..." }
                 ],
-                customModel: ""
+                customModel: "",
+                logs: [],
+                llmStatus: "idle",
+                compileStatus: "idle"
             }
         },
 
         methods: {
+            log(message, type = "info") {
+                const timestamp = new Date().toLocaleTimeString();
+                this.logs.unshift({ timestamp, message, type });
+                console.log(`[${timestamp}] ${message}`);
+            },
+
             async compileTexSource() {
-                const { data } = await useFetch("/api/compiletex",{
-                    method: "post",
-                    body: {
-                        texSource: this.texSource
+                this.compileLoading = true;
+                this.compileStatus = "compiling";
+                this.log("Starting LaTeX compilation...", "info");
+
+                try {
+                    const { data, error } = await useFetch("/api/compiletex",{
+                        method: "post",
+                        body: {
+                            texSource: this.texSource
+                        }
+                    });
+
+                    if (error.value) {
+                        throw new Error(error.value.statusMessage || "Compilation failed");
                     }
-                });
-                this.pdfBinary = data.value;
+
+                    this.pdfBinary = data.value;
+                    this.compileStatus = "success";
+                    this.log("LaTeX compiled successfully", "success");
+                } catch (e) {
+                    this.compileStatus = "error";
+                    this.log("Compilation error: " + e.message, "error");
+                    throw e;
+                } finally {
+                    this.compileLoading = false;
+                }
             },
 
             async sendPromptToLlm() {
-                this.llmResponseLoaded = false;
-
                 const model = this.selectedModel === 'custom' ? this.customModel : this.selectedModel;
 
-                const { data } = await useFetch("/api/llmgenerate", {
-                    method: "post",
-                    body: {
-                        llmPrompt: this.llmPrompt,
-                        model: model
-                    }
-                })
+                this.llmResponseLoaded = false;
+                this.llmStatus = "sending";
+                this.log(`Sending prompt to ${model}...`, "info");
 
-                this.texSource = data.value;
-                this.llmResponseLoaded = true;
+                try {
+                    const { data, error } = await useFetch("/api/llmgenerate", {
+                        method: "post",
+                        body: {
+                            llmPrompt: this.llmPrompt,
+                            model: model
+                        }
+                    })
+
+                    if (error.value) {
+                        throw new Error(error.value.statusMessage || "LLM request failed");
+                    }
+
+                    this.texSource = data.value;
+                    this.llmStatus = "success";
+                    this.log(`Received response from ${model}`, "success");
+                    this.log("LaTeX generated (" + data.value.length + " chars)", "success");
+                } catch (e) {
+                    this.llmStatus = "error";
+                    this.log("LLM error: " + e.message, "error");
+                    throw e;
+                } finally {
+                    this.llmResponseLoaded = true;
+                }
             },
 
             async llmIterate() {
-                this.llmResponseLoaded = false;
-
                 const model = this.selectedModel === 'custom' ? this.customModel : this.selectedModel;
 
-                const prompt = this.texSource
-                    ? `Here is the current LaTeX:\n\`\`\`latex\n${this.texSource}\n\`\`\`\n\nUser prompt: ${this.llmPrompt}`
-                    : this.llmPrompt;
+                this.llmResponseLoaded = false;
+                this.llmStatus = "sending";
+                this.log(`Iterating with ${model} (with context)...`, "info");
 
-                const { data } = await useFetch("/api/llmgenerate", {
-                    method: "post",
-                    body: {
-                        llmPrompt: prompt,
-                        model: model
+                try {
+                    const prompt = this.texSource
+                        ? `Here is the current LaTeX:\n\`\`\`latex\n${this.texSource}\n\`\`\`\n\nUser prompt: ${this.llmPrompt}`
+                        : this.llmPrompt;
+
+                    const { data, error } = await useFetch("/api/llmgenerate", {
+                        method: "post",
+                        body: {
+                            llmPrompt: prompt,
+                            model: model
+                        }
+                    })
+
+                    if (error.value) {
+                        throw new Error(error.value.statusMessage || "LLM request failed");
                     }
-                })
 
-                this.texSource = data.value;
-                this.llmResponseLoaded = true;
+                    this.texSource = data.value;
+                    this.llmStatus = "success";
+                    this.log(`Received iteration response from ${model}`, "success");
+                    this.log("LaTeX updated (" + data.value.length + " chars)", "success");
+                } catch (e) {
+                    this.llmStatus = "error";
+                    this.log("LLM iteration error: " + e.message, "error");
+                    throw e;
+                } finally {
+                    this.llmResponseLoaded = true;
+                }
             },
 
         }
@@ -88,9 +163,13 @@
         @click="compileTexSource"
         class="btn btn-secondary"
         type="button"
+        :disabled="compileLoading"
       >
         Compile TeX
       </button>
+      <span v-if="compileStatus === 'compiling'" class="ms-2 text-white">Compiling...</span>
+      <span v-else-if="compileStatus === 'success'" class="ms-2 text-success">Compiled</span>
+      <span v-else-if="compileStatus === 'error'" class="ms-2 text-danger">Error</span>
     </div>
   </nav>
 
@@ -100,8 +179,9 @@
       <div class="col-md-6">
         <!-- TeX Source Card -->
         <div class="card mb-4">
-          <div class="card-header bg-light">
+          <div class="card-header bg-light d-flex justify-content-between align-items-center">
             <h5 class="mb-0">TeX Source</h5>
+            <small class="text-muted">{{ texSource.length }} chars</small>
           </div>
           <div class="card-body p-0">
             <!-- keep your in-place style for height -->
@@ -166,6 +246,29 @@
                 class="spinner-border text-primary"
                 role="status"
               ></div>
+              <span v-if="llmStatus === 'success'" class="text-success ms-2">Done</span>
+              <span v-if="llmStatus === 'error'" class="text-danger ms-2">Error</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Logs Card -->
+        <div class="card mt-4">
+          <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Logs</h5>
+            <button class="btn btn-sm btn-outline-secondary" @click="logs = []">Clear</button>
+          </div>
+          <div class="card-body p-0" style="max-height: 200px; overflow-y: auto;">
+            <div v-if="logs.length === 0" class="p-3 text-muted">No logs yet</div>
+            <div v-else class="p-2">
+              <div
+                v-for="(log, index) in logs"
+                :key="index"
+                class="log-entry"
+                :class="log.type"
+              >
+                <span class="text-muted">[{{ log.timestamp }}]</span> {{ log.message }}
+              </div>
             </div>
           </div>
         </div>
