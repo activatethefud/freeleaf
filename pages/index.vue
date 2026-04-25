@@ -121,6 +121,8 @@
                     this.llmStatus = "success";
                     this.log(`Received response from ${model}`, "success");
                     this.log("LaTeX generated (" + data.value.length + " chars)", "success");
+
+                    await this.compileTexSource();
                 } catch (e) {
                     this.llmStatus = "error";
                     this.log("LLM error: " + e.message, "error");
@@ -158,6 +160,8 @@
                     this.llmStatus = "success";
                     this.log(`Received iteration response from ${model}`, "success");
                     this.log("LaTeX updated (" + data.value.length + " chars)", "success");
+
+                    await this.compileTexSource();
                 } catch (e) {
                     this.llmStatus = "error";
                     this.log("LLM iteration error: " + e.message, "error");
