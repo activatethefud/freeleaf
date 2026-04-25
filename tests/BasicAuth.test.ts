@@ -3,8 +3,18 @@ import BasicAuth from '../components/BasicAuth.vue'
 
 describe('BasicAuth Component', () => {
     describe('UI Elements', () => {
-        it('shows login form when not logged in', () => {
+        it('shows loading screen while WASM loads', () => {
             const wrapper = mount(BasicAuth)
+            expect(wrapper.text()).toContain('Initializing')
+            expect(wrapper.find('.spinner-border').exists()).toBe(true)
+        })
+
+        it('shows login form when WASM is loaded', () => {
+            const wrapper = mount(BasicAuth, {
+                data() {
+                    return { wasmLoaded: true, wasmLoading: false }
+                }
+            })
             expect(wrapper.text()).toContain('Please login')
             expect(wrapper.find('input[name="username"]').exists()).toBe(true)
             expect(wrapper.find('input[name="password"]').exists()).toBe(true)
@@ -22,7 +32,7 @@ describe('BasicAuth Component', () => {
                     }
                 },
                 data() {
-                    return { loggedIn: true }
+                    return { loggedIn: true, wasmLoaded: true, wasmLoading: false }
                 },
                 slots: {
                     default: '<div>Protected Content</div>'
@@ -33,7 +43,11 @@ describe('BasicAuth Component', () => {
         })
 
         it('has username input with correct attributes', () => {
-            const wrapper = mount(BasicAuth)
+            const wrapper = mount(BasicAuth, {
+                data() {
+                    return { wasmLoaded: true, wasmLoading: false }
+                }
+            })
             const input = wrapper.find('input[name="username"]')
             expect(input.exists()).toBe(true)
             expect(input.attributes('type')).toBe('text')
@@ -41,7 +55,11 @@ describe('BasicAuth Component', () => {
         })
 
         it('has password input with correct attributes', () => {
-            const wrapper = mount(BasicAuth)
+            const wrapper = mount(BasicAuth, {
+                data() {
+                    return { wasmLoaded: true, wasmLoading: false }
+                }
+            })
             const input = wrapper.find('input[name="password"]')
             expect(input.exists()).toBe(true)
             expect(input.attributes('type')).toBe('password')
@@ -49,7 +67,11 @@ describe('BasicAuth Component', () => {
         })
 
         it('has login button', () => {
-            const wrapper = mount(BasicAuth)
+            const wrapper = mount(BasicAuth, {
+                data() {
+                    return { wasmLoaded: true, wasmLoading: false }
+                }
+            })
             expect(wrapper.find('a[role="button"]').exists()).toBe(true)
         })
     })
@@ -81,14 +103,22 @@ describe('BasicAuth Component', () => {
 
     describe('Form Interaction', () => {
         it('binds username to input', async () => {
-            const wrapper = mount(BasicAuth)
+            const wrapper = mount(BasicAuth, {
+                data() {
+                    return { wasmLoaded: true, wasmLoading: false }
+                }
+            })
             const input = wrapper.find('input[name="username"]')
             await input.setValue('testuser')
             expect(wrapper.vm.formUsername).toBe('testuser')
         })
 
         it('binds password to input', async () => {
-            const wrapper = mount(BasicAuth)
+            const wrapper = mount(BasicAuth, {
+                data() {
+                    return { wasmLoaded: true, wasmLoading: false }
+                }
+            })
             const input = wrapper.find('input[name="password"]')
             await input.setValue('testpass')
             expect(wrapper.vm.formPassword).toBe('testpass')
