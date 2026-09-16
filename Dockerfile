@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # ---------- Build stage ----------
-FROM node:20-slim AS builder
+# Node 24 provides the built-in `node:sqlite` used for the local user store.
+FROM node:24-slim AS builder
 WORKDIR /app
 
 # Build tooling (git/ca-certificates cover packages that fetch over git)
@@ -19,12 +20,13 @@ COPY . .
 RUN npm run build
 
 # ---------- Runtime stage ----------
-FROM node:20-slim AS runner
+FROM node:24-slim AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
-    PORT=3000
+    PORT=3000 \
+    USERS_DB_PATH=/app/data/users.db
 
 # LaTeX toolchain for /api/compiletex (xelatex). A broad TeX Live set is
 # installed so LLM-generated documents using common packages (ctex/CJK,
@@ -53,6 +55,14 @@ RUN apt-get update \
 
 # Only the built server + public assets (Nitro bundles server deps into .output)
 COPY --from=builder /app/.output ./.output
+
+# Run as an unprivileged user; /app/data holds the SQLite DB (mounted volume).
+RUN groupadd --gid 10001 freeleaf \
+    && useradd --uid 10001 --gid freeleaf --no-create-home --shell /usr/sbin/nologin freeleaf \
+    && mkdir -p /app/data \
+    && chown -R freeleaf:freeleaf /app/data
+
+USER freeleaf
 
 EXPOSE 3000
 

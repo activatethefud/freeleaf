@@ -5,22 +5,14 @@ A web-based LaTeX editor with LLM-powered generation. Built with Nuxt 3, Vue 3, 
 ## Features
 
 - **Monaco Editor** - Full-featured LaTeX editing with syntax highlighting
-- **LLM Integration** - Generate or iterate on LaTeX using OpenRouter models
-- **Real-time Preview** - Auto-compiles LaTeX to PDF
-- **Model Selection** - Choose from various OpenRouter models (including free options)
+- **LLM Integration** - Generate or iterate on LaTeX using OpenRouter and DeepSeek models
+- **Model Selection** - Choose from various models (including free options), per-provider
 - **Thinking level** - Set reasoning effort (Default / Off / Low / Medium / High) for models that support it
+- **Real-time Preview** - Auto-compiles LaTeX to PDF
 - **Logging** - Full activity logs for debugging
-
-## Thinking level
-
-When a model supports reasoning, a **Thinking level** selector appears under the
-model dropdown. The choice is mapped to the provider-agnostic
-`reasoning.effort` parameter (`off` -> `none`, otherwise passed through) and is
-only sent for models flagged as reasoning-capable, so it never breaks models
-that don't support it. `Default` omits the parameter entirely.
-
-Applicability is declared per model in `pages/index.vue` (`thinking: true`),
-mirroring the `reasoning` capability reported by OpenRouter's model metadata.
+- **Authentication** - Server-side sessions, scrypt-hashed passwords, local SQLite user store
+- **Rate limiting** - Per-IP limits on the LLM, compile, and login endpoints
+- **Hardened compile** - `xelatex` runs with shell escape disabled and a hard timeout
 
 ## Tech Stack
 
@@ -28,12 +20,14 @@ mirroring the `reasoning` capability reported by OpenRouter's model metadata.
 - **Editor**: Monaco Editor (`nuxt-monaco-editor`)
 - **Styling**: Bootstrap 5 (SCSS)
 - **LLM**: OpenRouter + DeepSeek APIs
+- **Auth**: HMAC-signed session cookies + scrypt password hashing
+- **Storage**: SQLite via Node's built-in `node:sqlite` (no native deps) - **requires Node >= 24**
 - **PDF**: XeLaTeX
 
 ## Quick Start
 
 ```bash
-# Install dependencies
+# Install dependencies (Node >= 24)
 npm install
 
 # Start development server
@@ -44,19 +38,39 @@ Open http://localhost:3000
 
 ## Configuration
 
-Create a `.env` file with your API keys:
+Copy `.env.example` to `.env` and fill in the values:
 
-```bash
-# OpenRouter (get a key at https://openrouter.ai)
-OPENROUTER_KEY=your-openrouter-key-here
+| Variable | Description |
+|----------|-------------|
+| `OPENROUTER_KEY` | OpenRouter API key |
+| `DEEPSEEK_KEY` | DeepSeek API key (native models) |
+| `SESSION_SECRET` | Random secret used to sign session cookies (`openssl rand -hex 32`) |
+| `SEED_USER` | Username created on first start (default `nikola`) |
+| `SEED_PASSWORD` | Plaintext password for the seed user (hashed before storage) |
+| `SEED_FORCE` | `true` refreshes the seed user's password on startup |
+| `COOKIE_SECURE` | Set `true` when serving over HTTPS |
+| `USERS_DB_PATH` | SQLite path (default `data/users.db`; Docker uses `/app/data/users.db`) |
+| `RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW_MS` | Per-IP limit for LLM + compile endpoints |
+| `LOGIN_RATE_LIMIT_MAX` / `LOGIN_RATE_LIMIT_WINDOW_MS` | Per-IP login-attempt limit |
+| `XELATEX_TIMEOUT_MS` | Max compile time before the process is killed |
+| `MAX_TEX_BYTES` | Max accepted `texSource` size |
+| `PORT` | Server port |
 
-# DeepSeek (get a key at https://platform.deepseek.com)
-DEEPSEEK_KEY=your-deepseek-key-here
-```
+## Authentication & users
 
-The app supports two providers, selected per-model:
-- **OpenRouter** - broad model catalog (`provider/model` IDs)
-- **DeepSeek** - DeepSeek's native API (`deepseek-flash`, `deepseek-v4-pro`)
+- Users live in a small **local SQLite database** (`USERS_DB_PATH`). No credentials
+  are hardcoded in the source.
+- The browser sends **SHA-256(password)** as a transport digest; the server then
+  applies **scrypt** before storing/verifying it, so the database never holds a
+  recoverable secret.
+- On first start the app seeds `SEED_USER`/`SEED_PASSWORD` (see
+  `server/plugins/seed-users.ts`). Passwords are only ever stored hashed.
+- Successful login issues an **HttpOnly, HMAC-signed session cookie**. All API
+  routes except `/api/auth`, `/api/logout`, and `/api/session` require it
+  (`server/middleware/auth.ts`).
+- **Serve over HTTPS in production** and set `COOKIE_SECURE=true`. The transport
+  digest protects the raw password, but the session cookie should still travel
+  over TLS.
 
 ## Available Models
 
@@ -86,26 +100,33 @@ OpenRouter - paid options:
 
 Or use any custom OpenRouter model.
 
+## Thinking level
+
+When a model supports reasoning, a **Thinking level** selector appears under the
+model dropdown. The choice is mapped to the provider-agnostic `reasoning.effort`
+parameter (`off` -> `none`, otherwise passed through) and is only sent for models
+flagged as reasoning-capable. `Default` omits the parameter entirely.
+
 ## Docker
 
 ### Production (recommended)
 
-The multi-stage `Dockerfile` builds the Nuxt output and bundles it with
-`texlive-xetex`, so no host-side build is required. Secrets are read from
-`.env` at runtime (the file is excluded from the image via `.dockerignore`).
+The multi-stage `Dockerfile` builds the Nuxt output and bundles it with a broad
+TeX Live toolchain, so no host-side build is required. Secrets are read from the
+environment at runtime (`.env` is excluded from the image via `.dockerignore`).
 
 ```bash
 docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml logs -f
+docker compose -f docker-compose.prod.yml down
 ```
 
-The app is published on host port **5004** (container listens on 3000).
-That host port is already forwarded by `~/tunnels.sh`
-(`remote :5004 -> localhost:5004`):
+The app is published on host port **5004** (container listens on 3000). That host
+port is forwarded by `~/tunnels.sh` (`remote :5004 -> localhost:5004`).
 
-```bash
-docker compose -f docker-compose.prod.yml logs -f   # follow logs
-docker compose -f docker-compose.prod.yml down      # stop
-```
+The production service runs hardened: non-root user, read-only root filesystem,
+`tmpfs` for `/tmp`, `no-new-privileges`, all capabilities dropped, CPU/memory
+limits, and a persistent named volume for the SQLite database.
 
 ### Development
 
@@ -129,49 +150,57 @@ docker compose up --build
 npm run test:run
 ```
 
+> Node >= 24 is required (`node:sqlite`).
+
 ## Project Structure
 
 ```
 ├── pages/index.vue          # Main editor page
-├── components/              # Vue components
-│   └── BasicAuth.vue        # Auth gate
+├── components/
+│   └── BasicAuth.vue        # Login gate (session-aware)
 ├── server/
 │   ├── api/                 # API routes
-│   │   ├── auth.post.ts     # Authentication
-│   │   ├── llmgenerate.post.ts  # LLM generation (OpenRouter/DeepSeek)
-│   │   ├── compiletex.post.ts   # LaTeX compilation
-│   │   └── hash.get.ts      # SHA256 helper for credentials
+│   │   ├── auth.post.ts     # Login -> session cookie
+│   │   ├── logout.post.ts   # Clear session
+│   │   ├── session.get.ts   # Auth probe
+│   │   ├── llmgenerate.post.ts
+│   │   └── compiletex.post.ts
+│   ├── middleware/
+│   │   └── auth.ts          # Fail-closed API auth guard
+│   ├── plugins/
+│   │   └── seed-users.ts    # Seed the local user DB from env
 │   └── utils/
-│       ├── latex.ts         # LaTeX log parsing + actionable hints
+│       ├── users.ts         # SQLite user store + scrypt hashing
+│       ├── session.ts       # HMAC-signed session tokens
+│       ├── auth.ts          # Auth helpers / public-path rules
+│       ├── security.ts      # Rate limiting wired to requests
+│       ├── rateLimit.ts     # Sliding-window limiter
+│       ├── compile.ts       # xelatex args + limits
+│       ├── latex.ts         # LaTeX log parsing + hints
 │       └── thinking.ts      # reasoning-effort mapping
 ├── tests/                   # Test files
 ├── Dockerfile               # Multi-stage production image
-├── .dockerignore            # Keeps .env & build junk out of the image
+├── .dockerignore
 ├── docker-compose.yml       # Development
-└── docker-compose.prod.yml  # Production
+└── docker-compose.prod.yml  # Production (hardened)
 ```
 
 ## Security
 
-- **Never commit secrets.** API keys and password hashes belong in `.env`,
-  which is gitignored. `.env.example` shows the expected variables with
-  placeholders only - copy it and fill in real values locally.
-- The Docker image excludes `.env` via `.dockerignore`; secrets are injected at
-  runtime by `docker-compose`.
-- The demo credential hash in `.env.example` is a placeholder, not a real value.
+- **Never commit secrets.** API keys and credentials belong in `.env`
+  (gitignored); `.env.example` holds placeholders only.
+- Passwords are stored as scrypt hashes in the local DB - never in source.
+- All expensive API routes require a valid session (`server/middleware/auth.ts`)
+  and are rate limited.
+- `xelatex` runs with `-no-shell-escape` and a hard timeout; the container runs
+  unprivileged with a read-only root filesystem.
 - If a secret ever lands in git, **rotate it immediately**, then purge it from
-  history with e.g.
-  [`git-filter-repo`](https://github.com/newren/git-filter-repo):
+  history with [`git-filter-repo`](https://github.com/newren/git-filter-repo):
 
   ```bash
   printf 'THE_SECRET==>REMOVED\n' > /tmp/replace.txt
   git filter-repo --replace-text /tmp/replace.txt --force
   ```
-
-## Default Credentials
-
-Demo user: `nikola`  
-Password: Configured server-side (contact owner)
 
 ## License
 

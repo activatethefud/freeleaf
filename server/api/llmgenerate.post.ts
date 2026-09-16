@@ -1,5 +1,6 @@
 import OpenAI from 'openai';
 import { buildReasoningParam } from '../utils/thinking';
+import { enforceRateLimit } from '../utils/security';
 
 const INSTRUCTIONS = 'You are a LaTeX code generator. Output ONLY raw LaTeX code - no explanations, no markdown, no code blocks, no preamble like "Here is the LaTeX:". Start directly with \\documentclass or the first LaTeX command. The compiling engine is xelatex. If the user asks for anything other than LaTeX generation, politely decline.';
 
@@ -23,6 +24,8 @@ const PROVIDERS = {
 type ProviderName = keyof typeof PROVIDERS;
 
 export default defineEventHandler(async (event) => {
+    enforceRateLimit(event, 'llm')
+
     const { llmPrompt, model, provider, thinking } = await readBody<{
         llmPrompt: string,
         model?: string,

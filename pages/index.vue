@@ -80,6 +80,28 @@
                 return this.selectedSupportsThinking() ? this.thinkingLevel : undefined;
             },
 
+            async logout() {
+                try {
+                    if (typeof globalThis.$fetch === 'function') {
+                        await globalThis.$fetch('/api/logout', { method: 'post' });
+                    }
+                } catch (e) {
+                    // ignore - reload to the login screen regardless
+                }
+                if (typeof window !== 'undefined') {
+                    window.location.reload();
+                }
+            },
+
+            // If the server session expired, bounce back to the login screen.
+            handleUnauthorized(statusCode) {
+                if (statusCode === 401 && typeof window !== 'undefined') {
+                    window.location.reload();
+                    return true;
+                }
+                return false;
+            },
+
             log(message, type = "info") {
                 const timestamp = new Date().toLocaleTimeString();
                 this.logs.unshift({ timestamp, message, type });
@@ -100,6 +122,9 @@
                     });
 
                     if (error.value) {
+                        if (this.handleUnauthorized(error.value.statusCode)) {
+                            throw new Error("Session expired");
+                        }
                         let errorMsg = error.value.statusMessage || "Compilation failed";
                         let latexLogs = "";
                         let hint = "";
@@ -158,6 +183,9 @@
                     })
 
                     if (error.value) {
+                        if (this.handleUnauthorized(error.value.statusCode)) {
+                            throw new Error("Session expired");
+                        }
                         throw new Error(error.value.statusMessage || "LLM request failed");
                     }
 
@@ -199,6 +227,9 @@
                     })
 
                     if (error.value) {
+                        if (this.handleUnauthorized(error.value.statusCode)) {
+                            throw new Error("Session expired");
+                        }
                         throw new Error(error.value.statusMessage || "LLM request failed");
                     }
 
@@ -234,6 +265,13 @@
       <span v-if="compileStatus === 'compiling'" class="ms-2 text-white">Compiling...</span>
       <span v-else-if="compileStatus === 'success'" class="ms-2 text-success">Compiled</span>
       <span v-else-if="compileStatus === 'error'" class="ms-2 text-danger">Error</span>
+      <button
+        @click="logout"
+        class="btn btn-outline-light ms-auto"
+        type="button"
+      >
+        Logout
+      </button>
     </div>
   </nav>
 
