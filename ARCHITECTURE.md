@@ -37,6 +37,7 @@ PDF Preview ← base64 PDF ← /api/compiletex ← LaTeX Source ←──┘
 
 - **Model Selection**: Dropdown to choose from available OpenRouter models
 - **Iteration**: "LLM Iterate" button includes current LaTeX as context for follow-up prompts
+- **Thinking level**: Per-model reasoning effort, mapped to `reasoning.effort` (see `server/utils/thinking.ts`)
 
 ## Deployment
 

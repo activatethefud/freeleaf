@@ -3,8 +3,13 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { spawn } from 'child_process';
 import { v4 as uuidv4 } from 'uuid'
+import { parseLatexLog } from '../utils/latex'
 
-
+interface XelatexResult {
+    code: number;
+    stdout: string;
+    stderr: string;
+}
 
 export default defineEventHandler(async (event) => {
     const { texSource } = await readBody(event);
@@ -20,8 +25,10 @@ export default defineEventHandler(async (event) => {
     const texFilePath = join(workdir, "input.tex");
     await fs.writeFile(texFilePath, texSource);
 
-    function compileDocument() {
-        return new Promise<{stdout: string, stderr: string}>((resolve, reject) => {
+    const cleanup = () => fs.rm(workdir, {recursive:true, force: true}).catch(() => {});
+
+    function compileDocument(): Promise<XelatexResult> {
+        return new Promise<XelatexResult>((resolve) => {
             const proc = spawn('xelatex', [
                 '-interaction=nonstopmode',
                 '-halt-on-error',
@@ -36,16 +43,13 @@ export default defineEventHandler(async (event) => {
             proc.stdout?.on('data', d => { stdout += d.toString() });
             proc.stderr?.on('data', d => { stderr += d.toString() });
 
-            proc.on('exit', (code) => {
-                if(code === 0) {
-                    resolve({ stdout, stderr });
-                } else {
-                    reject(new Error(
-                        'xelatex failed (exit ' + code + ')\n' +
-                        'STDOUT:\n' + stdout + 'STDERR:\n' + stderr
-                    ))
-                }
+            // Never reject: we always want the captured output for diagnostics.
+            proc.on('error', (err) => {
+                resolve({ code: 127, stdout, stderr: stderr + '\n' + err.message });
+            });
 
+            proc.on('exit', (code) => {
+                resolve({ code: code ?? 1, stdout, stderr });
             })
         })
     }
@@ -53,25 +57,28 @@ export default defineEventHandler(async (event) => {
     const has_table_of_contents = texSource.search("tableofcontents") != -1;
 
     if(has_table_of_contents) {
-        // Double compile pass for table of contents
+        // First pass populates the .toc/.aux files; best-effort.
         await compileDocument();
     }
 
-    let stdout = '';
-    let stderr = '';
-    try {
-        const result = await compileDocument();
-        stdout = result.stdout;
-        stderr = result.stderr;
-    } catch (e) {
-        const errorInfo = {
-            message: (e as Error).message,
-            stdout: stdout,
-            stderr: stderr
-        };
+    const result = await compileDocument();
+
+    if (result.code !== 0) {
+        const combined = result.stdout + '\n' + result.stderr;
+        const info = parseLatexLog(combined);
+        await cleanup();
+
         throw createError({
-            statusCode: 500,
-            statusMessage: JSON.stringify(errorInfo)
+            statusCode: 422,
+            statusMessage: JSON.stringify({
+                message: info.message,
+                hint: info.hint,
+                kind: info.kind,
+                missingFile: info.missingFile,
+                stdout: result.stdout,
+                stderr: result.stderr,
+                excerpt: info.excerpt
+            })
         });
     }
 
@@ -81,9 +88,10 @@ export default defineEventHandler(async (event) => {
         pdf = await fs.readFile(pdfPath);
     }
     catch(e) {
+        await cleanup();
         throw createError({statusCode: 500, statusMessage: "Could not read PDF: " + (e as any).message});
     }
 
-    fs.rm(workdir, {recursive:true, force: true}).catch(() => {});
+    cleanup();
     return pdf.toString("base64");
 })

@@ -1,0 +1,21 @@
+# Dependencies (installed inside the image)
+node_modules
+
+# Nuxt build outputs
+.nuxt
+.output
+.output.zip
+.nitro
+.cache
+dist
+
+# Local env / secrets - passed at runtime instead
+.env
+.env.*
+!.env.example
+
+# Dev-only / VCS
+.git
+.gitignore
+tests
+*.log

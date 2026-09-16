@@ -15,17 +15,19 @@ npm run test:run  # Run tests once
 ## Docker
 
 ```bash
-docker-compose up --build    # Build and start
-docker-compose up            # Start (after first build)
-docker-compose down         # Stop
+# Production (multi-stage build, listens on host port 5004)
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml down
 ```
+
+`docker-compose.yml` is the dev variant. Host port 5004 is forwarded by `~/tunnels.sh`.
 
 ## Architecture
 
 - **Frontend**: Single-page app (`pages/index.vue`) with Monaco editor
 - **Backend**: 3 API routes in `server/api/`:
   - `auth.post.ts` - Basic auth (demo gate: user `nikola`, password hashed with SHA256)
-  - `llmgenerate.post.ts` - OpenRouter LLM generation
+  - `llmgenerate.post.ts` - OpenRouter / DeepSeek LLM generation (provider picked per model)
   - `compiletex.post.ts` - LaTeX compilation via xelatex
 
 ## Key Files
@@ -38,4 +40,5 @@ docker-compose down         # Stop
 ## Environment Variables
 
 - `OPENROUTER_KEY` - OpenRouter API key (get from openrouter.ai)
-- Models defined in frontend (`pages/index.vue`)
+- `DEEPSEEK_KEY` - DeepSeek API key (get from platform.deepseek.com), used for native DeepSeek models
+- Models defined in frontend (`pages/index.vue`); each entry carries a `provider` (`openrouter` or `deepseek`)

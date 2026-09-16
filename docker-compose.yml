@@ -6,9 +6,10 @@ services:
       context: .
       dockerfile: Dockerfile.dev
     ports:
-      - "3000:3000"
+      - "5007:3000"
     environment:
       - OPENROUTER_KEY=${OPENROUTER_KEY}
+      - DEEPSEEK_KEY=${DEEPSEEK_KEY}
       - USERS=${USERS}
     volumes:
       - .:/app

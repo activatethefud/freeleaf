@@ -1,5 +1,20 @@
 describe('LLM Generate Logic', () => {
-    const defaultModel = 'google/gemma-3-27b-it'
+    const defaultModel = 'google/gemma-4-31b-it:free'
+
+    const PROVIDERS = {
+        openrouter: {
+            baseURL: 'https://openrouter.ai/api/v1',
+            defaultModel: 'google/gemma-4-31b-it:free'
+        },
+        deepseek: {
+            baseURL: 'https://api.deepseek.com',
+            defaultModel: 'deepseek-flash'
+        }
+    } as const
+
+    function resolveProvider(provider?: string) {
+        return provider === 'deepseek' ? PROVIDERS.deepseek : PROVIDERS.openrouter
+    }
 
     function buildPrompt(llmPrompt: string, texSource?: string): string {
         if (texSource) {
@@ -30,8 +45,8 @@ describe('LLM Generate Logic', () => {
     })
 
     it('uses specified model when provided', () => {
-        const model = 'deepseek/deepseek-r1'
-        expect(model || defaultModel).toBe('deepseek/deepseek-r1')
+        const model = 'deepseek/deepseek-v4.1-flash'
+        expect(model || defaultModel).toBe('deepseek/deepseek-v4.1-flash')
     })
 
     describe('Model Selection', () => {
@@ -40,7 +55,7 @@ describe('LLM Generate Logic', () => {
         })
 
         it('uses preset model when not custom', () => {
-            expect(getEffectiveModel('google/gemma-3-27b-it', '')).toBe('google/gemma-3-27b-it')
+            expect(getEffectiveModel('google/gemma-4-31b-it:free', '')).toBe('google/gemma-4-31b-it:free')
         })
 
         it('handles empty custom model string', () => {
@@ -51,6 +66,24 @@ describe('LLM Generate Logic', () => {
             const selectedModel: string | undefined = undefined
             const customModel: string | undefined = undefined
             expect(getEffectiveModel(selectedModel || '', customModel || '')).toBe('')
+        })
+    })
+
+    describe('Provider Routing', () => {
+        it('routes native DeepSeek models to the DeepSeek API', () => {
+            expect(resolveProvider('deepseek').baseURL).toBe('https://api.deepseek.com')
+        })
+
+        it('defaults to OpenRouter when provider is missing', () => {
+            expect(resolveProvider(undefined).baseURL).toBe('https://openrouter.ai/api/v1')
+        })
+
+        it('uses a DeepSeek-native default model', () => {
+            expect(resolveProvider('deepseek').defaultModel).toBe('deepseek-flash')
+        })
+
+        it('falls back to OpenRouter for unknown providers', () => {
+            expect(resolveProvider('something-else').baseURL).toBe('https://openrouter.ai/api/v1')
         })
     })
 
@@ -93,16 +126,23 @@ describe('LLM Generate Logic', () => {
 
     describe('Model Validation', () => {
         const validOpenRouterModels = [
-            'google/gemma-3-27b-it',
-            'deepseek/deepseek-r1',
-            'qwen/qwen-3-32b',
-            'anthropic/claude-3.5-sonnet',
-            'openai/gpt-4o'
+            'google/gemma-4-31b-it:free',
+            'deepseek/deepseek-v4.1-flash',
+            'deepseek/deepseek-v4-pro',
+            'anthropic/claude-opus-5',
+            'openai/gpt-6-astra'
         ]
 
+        const validDeepSeekModels = ['deepseek-flash', 'deepseek-v4-pro']
+
         it('validates known OpenRouter models', () => {
-            expect(validOpenRouterModels.includes('google/gemma-3-27b-it')).toBe(true)
-            expect(validOpenRouterModels.includes('deepseek/deepseek-r1')).toBe(true)
+            expect(validOpenRouterModels.includes('google/gemma-4-31b-it:free')).toBe(true)
+            expect(validOpenRouterModels.includes('deepseek/deepseek-v4.1-flash')).toBe(true)
+        })
+
+        it('validates known native DeepSeek models', () => {
+            expect(validDeepSeekModels.includes('deepseek-flash')).toBe(true)
+            expect(validDeepSeekModels.includes('deepseek-v4-pro')).toBe(true)
         })
 
         it('rejects unknown models (custom allowed)', () => {

@@ -1,13 +1,18 @@
-version: '3.8'
-
 services:
   freeleaf:
     build:
       context: .
       dockerfile: Dockerfile
+    image: freeleaf:latest
+    container_name: freeleaf
+    # Host port 5004 is free locally and is already forwarded by ~/tunnels.sh
+    # (remote :5004 -> localhost:5004). The app listens on 3000 in the container.
     ports:
-      - "3000:3000"
+      - "5004:3000"
     environment:
+      - PORT=3000
+      - HOST=0.0.0.0
       - OPENROUTER_KEY=${OPENROUTER_KEY}
+      - DEEPSEEK_KEY=${DEEPSEEK_KEY}
       - USERS=${USERS}
     restart: unless-stopped

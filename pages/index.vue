@@ -28,16 +28,34 @@
                 llmPrompt: "",
                 llmResponseLoaded: true,
                 compileLoading: false,
-                selectedModel: "google/gemma-3-27b-it",
+                selectedModel: "deepseek-flash",
+                thinkingLevel: "default",
+                thinkingLevels: [
+                    { value: "default", label: "Default" },
+                    { value: "off", label: "Off" },
+                    { value: "low", label: "Low" },
+                    { value: "medium", label: "Medium" },
+                    { value: "high", label: "High" }
+                ],
                 availableModels: [
-                    { value: "google/gemma-3-27b-it", label: "Gemma 3 27B (free)" },
-                    { value: "deepseek/deepseek-r1", label: "DeepSeek R1 (free)" },
-                    { value: "qwen/qwen-3-32b", label: "Qwen 3 32B (free)" },
-                    { value: "anthropic/claude-3.5-sonnet", label: "Claude 3.5 Sonnet" },
-                    { value: "openai/gpt-4o", label: "GPT-4o" },
-                    { value: "openai/gpt-4o-mini", label: "GPT-4o Mini" },
-                    { value: "meta-llama/llama-3.1-405b-instruct", label: "Llama 3.1 405B" },
-                    { value: "mistralai/mistral-large", label: "Mistral Large" },
+                    { value: "deepseek-flash", label: "DeepSeek Flash", provider: "deepseek", thinking: true },
+                    { value: "deepseek-v4-pro", label: "DeepSeek V4 Pro", provider: "deepseek", thinking: true },
+                    { value: "deepseek/deepseek-v4.1-flash", label: "DeepSeek V4.1 Flash (OpenRouter)", provider: "openrouter", thinking: true },
+                    { value: "deepseek/deepseek-v4-pro", label: "DeepSeek V4 Pro (OpenRouter)", provider: "openrouter", thinking: true },
+                    { value: "deepseek/deepseek-v4-flash", label: "DeepSeek V4 Flash (OpenRouter)", provider: "openrouter", thinking: true },
+                    { value: "google/gemma-4-31b-it:free", label: "Gemma 4 31B (free)", provider: "openrouter", thinking: true },
+                    { value: "nvidia/nemotron-3-super-120b-a12b:free", label: "Nemotron 3 Super 120B (free)", provider: "openrouter", thinking: true },
+                    { value: "z-ai/glm-5.2:free", label: "GLM 5.2 (free)", provider: "openrouter", thinking: true },
+                    { value: "anthropic/claude-opus-5", label: "Claude Opus 5", provider: "openrouter", thinking: true },
+                    { value: "anthropic/claude-sonnet-5", label: "Claude Sonnet 5", provider: "openrouter", thinking: true },
+                    { value: "openai/gpt-6-astra", label: "GPT-6 Astra", provider: "openrouter", thinking: true },
+                    { value: "openai/gpt-5.6-terra", label: "GPT-5.6 Terra", provider: "openrouter", thinking: true },
+                    { value: "google/gemini-3.8-flash", label: "Gemini 3.8 Flash", provider: "openrouter", thinking: true },
+                    { value: "x-ai/grok-4.6", label: "Grok 4.6", provider: "openrouter", thinking: true },
+                    { value: "qwen/qwen3.8-max-0902", label: "Qwen 3.8 Max", provider: "openrouter", thinking: true },
+                    { value: "moonshotai/kimi-k3", label: "Kimi K3", provider: "openrouter", thinking: true },
+                    { value: "mistralai/mistral-medium-3-5", label: "Mistral Medium 3.5", provider: "openrouter", thinking: true },
+                    { value: "meta/muse-spark-1.3", label: "Muse Spark 1.3", provider: "openrouter", thinking: true },
                     { value: "custom", label: "Custom model..." }
                 ],
                 customModel: "",
@@ -48,6 +66,20 @@
         },
 
         methods: {
+            getSelectedProvider() {
+                const entry = this.availableModels.find(m => m.value === this.selectedModel);
+                return entry && entry.provider ? entry.provider : 'openrouter';
+            },
+
+            selectedSupportsThinking() {
+                const entry = this.availableModels.find(m => m.value === this.selectedModel);
+                return !!(entry && entry.thinking);
+            },
+
+            thinkingPayload() {
+                return this.selectedSupportsThinking() ? this.thinkingLevel : undefined;
+            },
+
             log(message, type = "info") {
                 const timestamp = new Date().toLocaleTimeString();
                 this.logs.unshift({ timestamp, message, type });
@@ -70,17 +102,27 @@
                     if (error.value) {
                         let errorMsg = error.value.statusMessage || "Compilation failed";
                         let latexLogs = "";
+                        let hint = "";
+                        let missingFile = "";
 
                         try {
                             const errorInfo = JSON.parse(errorMsg);
                             errorMsg = errorInfo.message || errorMsg;
-                            latexLogs = errorInfo.stderr || errorInfo.stdout || "";
+                            hint = errorInfo.hint || "";
+                            missingFile = errorInfo.missingFile || "";
+                            latexLogs = errorInfo.excerpt || errorInfo.stderr || errorInfo.stdout || "";
                         } catch (parseErr) {
                             // Not JSON, use as-is
                         }
 
+                        if (missingFile) {
+                            this.log("Missing LaTeX file: " + missingFile, "error");
+                        }
+                        if (hint) {
+                            this.log("Hint: " + hint, "error");
+                        }
                         if (latexLogs) {
-                            this.log("LaTeX stderr: " + latexLogs.substring(0, 500), "error");
+                            this.log("LaTeX log: " + latexLogs.substring(0, 500), "error");
                         }
                         throw new Error(errorMsg);
                     }
@@ -109,7 +151,9 @@
                         method: "post",
                         body: {
                             llmPrompt: this.llmPrompt,
-                            model: model
+                            model: model,
+                            provider: this.getSelectedProvider(),
+                            thinking: this.thinkingPayload()
                         }
                     })
 
@@ -148,7 +192,9 @@
                         method: "post",
                         body: {
                             llmPrompt: prompt,
-                            model: model
+                            model: model,
+                            provider: this.getSelectedProvider(),
+                            thinking: this.thinkingPayload()
                         }
                     })
 
@@ -233,8 +279,23 @@
                 type="text"
                 class="form-control mt-2"
                 v-model="customModel"
-                placeholder="e.g. anthropic/claude-3-opus"
+                placeholder="e.g. anthropic/claude-opus-5"
               />
+            </div>
+            <div class="mb-3" v-if="selectedSupportsThinking()">
+              <label class="form-label d-flex justify-content-between align-items-center mb-1">
+                <span>Thinking level</span>
+                <small class="text-muted">Reasoning effort (model dependent)</small>
+              </label>
+              <select class="form-select" v-model="thinkingLevel">
+                <option
+                  v-for="level in thinkingLevels"
+                  :key="level.value"
+                  :value="level.value"
+                >
+                  {{ level.label }}
+                </option>
+              </select>
             </div>
             <textarea
               class="form-control mb-3"

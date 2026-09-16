@@ -1,3 +1,5 @@
+import { parseLatexLog } from '../server/utils/latex'
+
 describe('LaTeX Compile Logic', () => {
     describe('Input Validation', () => {
         function validateTexInput(texSource: string | undefined): boolean {
@@ -76,37 +78,25 @@ describe('LaTeX Compile Logic', () => {
     })
 
     describe('Error Handling', () => {
-        function parseLatexError(stderr: string): { type: string, message: string } {
-            if (stderr.includes('Undefined control sequence')) {
-                return { type: 'undefined', message: 'Undefined control sequence' }
-            }
-            if (stderr.includes('File not found')) {
-                return { type: 'missing', message: 'File not found' }
-            }
-            if (stderr.includes('overflow')) {
-                return { type: 'overflow', message: 'Memory overflow' }
-            }
-            return { type: 'unknown', message: 'Unknown error' }
-        }
-
         it('detects undefined control sequence', () => {
-            const result = parseLatexError('! Undefined control sequence \\UndefinedCmd')
-            expect(result.type).toBe('undefined')
+            const result = parseLatexLog('! Undefined control sequence \\UndefinedCmd')
+            expect(result.kind).toBe('undefined-control-sequence')
         })
 
-        it('detects file not found', () => {
-            const result = parseLatexError('! File not found: missing.sty')
-            expect(result.type).toBe('missing')
+        it('detects a missing file (real xelatex format)', () => {
+            const result = parseLatexLog("! LaTeX Error: File `missing.sty' not found.")
+            expect(result.kind).toBe('missing-file')
+            expect(result.missingFile).toBe('missing.sty')
         })
 
-        it('detects memory overflow', () => {
-            const result = parseLatexError('overflow')
-            expect(result.type).toBe('overflow')
+        it('detects emergency stop', () => {
+            const result = parseLatexLog('! Emergency stop.')
+            expect(result.kind).toBe('emergency-stop')
         })
 
         it('handles unknown errors', () => {
-            const result = parseLatexError('Some other error')
-            expect(result.type).toBe('unknown')
+            const result = parseLatexLog('Some other error')
+            expect(result.kind).toBe('unknown')
         })
     })
 
