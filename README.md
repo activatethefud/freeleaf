@@ -27,7 +27,7 @@ mirroring the `reasoning` capability reported by OpenRouter's model metadata.
 - **Frontend**: Nuxt 3 + Vue 3
 - **Editor**: Monaco Editor (`nuxt-monaco-editor`)
 - **Styling**: Bootstrap 5 (SCSS)
-- **LLM**: OpenRouter API
+- **LLM**: OpenRouter + DeepSeek APIs
 - **PDF**: XeLaTeX
 
 ## Quick Start
@@ -132,17 +132,41 @@ npm run test:run
 ## Project Structure
 
 ```
-├── pages/index.vue      # Main editor page
-├── components/         # Vue components
-│   └── BasicAuth.vue   # Auth gate
-├── server/api/         # API routes
-│   ├── auth.post.ts    # Authentication
-│   ├── llmgenerate.post.ts  # LLM generation
-│   └── compiletex.post.ts   # LaTeX compilation
-├── tests/              # Test files
-├── docker-compose.yml  # Development
+├── pages/index.vue          # Main editor page
+├── components/              # Vue components
+│   └── BasicAuth.vue        # Auth gate
+├── server/
+│   ├── api/                 # API routes
+│   │   ├── auth.post.ts     # Authentication
+│   │   ├── llmgenerate.post.ts  # LLM generation (OpenRouter/DeepSeek)
+│   │   ├── compiletex.post.ts   # LaTeX compilation
+│   │   └── hash.get.ts      # SHA256 helper for credentials
+│   └── utils/
+│       ├── latex.ts         # LaTeX log parsing + actionable hints
+│       └── thinking.ts      # reasoning-effort mapping
+├── tests/                   # Test files
+├── Dockerfile               # Multi-stage production image
+├── .dockerignore            # Keeps .env & build junk out of the image
+├── docker-compose.yml       # Development
 └── docker-compose.prod.yml  # Production
 ```
+
+## Security
+
+- **Never commit secrets.** API keys and password hashes belong in `.env`,
+  which is gitignored. `.env.example` shows the expected variables with
+  placeholders only - copy it and fill in real values locally.
+- The Docker image excludes `.env` via `.dockerignore`; secrets are injected at
+  runtime by `docker-compose`.
+- The demo credential hash in `.env.example` is a placeholder, not a real value.
+- If a secret ever lands in git, **rotate it immediately**, then purge it from
+  history with e.g.
+  [`git-filter-repo`](https://github.com/newren/git-filter-repo):
+
+  ```bash
+  printf 'THE_SECRET==>REMOVED\n' > /tmp/replace.txt
+  git filter-repo --replace-text /tmp/replace.txt --force
+  ```
 
 ## Default Credentials
 

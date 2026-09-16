@@ -36,6 +36,17 @@ docker compose -f docker-compose.prod.yml down
 - `assets/styles/main.scss` - Bootstrap SCSS import
 - `Dockerfile` / `Dockerfile.dev` - Container images
 - `docker-compose.yml` - Docker compose for dev
+- `server/utils/latex.ts` - xelatex log parsing and error hints
+- `server/utils/thinking.ts` - reasoning-effort mapping
+
+## Secrets
+
+- **Never hardcode API keys or credential hashes** in source, the `Dockerfile`,
+  or committed docs. Use `.env` (gitignored); `.env.example` holds placeholders.
+- The Docker image excludes `.env` (see `.dockerignore`); values are injected at
+  runtime.
+- If a secret is committed by mistake, rotate it and purge it from history with
+  `git filter-repo --replace-text`.
 
 ## Environment Variables
 

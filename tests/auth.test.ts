@@ -1,7 +1,11 @@
 describe('Auth Logic', () => {
+    // Dummy hash for tests only (SHA256 of the empty string). Never use a real
+    // credential hash in committed files.
+    const DEMO_HASH = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+
     function validateAuth(username: string, password: string): boolean {
         const users = [
-            { username: "nikola", password: "REMOVED_SECRET_HASH" }
+            { username: "nikola", password: DEMO_HASH }
         ]
         for (const user of users) {
             if (user.username === username && user.password === password) {
@@ -26,7 +30,7 @@ describe('Auth Logic', () => {
     }
 
     it('returns true for valid credentials', () => {
-        expect(validateAuth('nikola', 'REMOVED_SECRET_HASH')).toBe(true)
+        expect(validateAuth('nikola', DEMO_HASH)).toBe(true)
     })
 
     it('returns false for invalid username', () => {
