@@ -65,6 +65,13 @@
             }
         },
 
+        computed: {
+            // Newest-first view without mutating the chronological `logs` store.
+            displayLogs() {
+                return [...this.logs].reverse();
+            }
+        },
+
         methods: {
             getSelectedProvider() {
                 const entry = this.availableModels.find(m => m.value === this.selectedModel);
@@ -104,8 +111,36 @@
 
             log(message, type = "info") {
                 const timestamp = new Date().toLocaleTimeString();
-                this.logs.unshift({ timestamp, message, type });
+                // Store the list chronologically. Newest-first presentation is
+                // applied in the UI (`displayLogs`) instead of by reversing the
+                // stored array, so consumers that ignore a reversed order (e.g.
+                // Android's media/file selector) cannot scramble it.
+                this.logs.push({ timestamp, message, type });
                 console.log(`[${timestamp}] ${message}`);
+            },
+
+            // Wrapped so component tests can run outside Nuxt (where the global
+            // `$fetch` is absent).
+            async requestJson(url, options) {
+                const request = globalThis.$fetch;
+                if (typeof request !== 'function') {
+                    throw new Error('$fetch is not available');
+                }
+                return request(url, options);
+            },
+
+            // Normalise FetchError / H3 error shapes into one readable string.
+            errorText(error) {
+                if (!error) {
+                    return 'Request failed';
+                }
+                if (error.statusMessage) {
+                    return error.statusMessage;
+                }
+                if (error.data && error.data.statusMessage) {
+                    return error.data.statusMessage;
+                }
+                return error.message || 'Request failed';
             },
 
             async compileTexSource() {
@@ -114,51 +149,44 @@
                 this.log("Starting LaTeX compilation...", "info");
 
                 try {
-                    const { data, error } = await useFetch("/api/compiletex",{
+                    const data = await this.requestJson("/api/compiletex", {
                         method: "post",
                         body: {
                             texSource: this.texSource
                         }
                     });
 
-                    if (error.value) {
-                        if (this.handleUnauthorized(error.value.statusCode)) {
-                            throw new Error("Session expired");
-                        }
-                        let errorMsg = error.value.statusMessage || "Compilation failed";
-                        let latexLogs = "";
-                        let hint = "";
-                        let missingFile = "";
-
-                        try {
-                            const errorInfo = JSON.parse(errorMsg);
-                            errorMsg = errorInfo.message || errorMsg;
-                            hint = errorInfo.hint || "";
-                            missingFile = errorInfo.missingFile || "";
-                            latexLogs = errorInfo.excerpt || errorInfo.stderr || errorInfo.stdout || "";
-                        } catch (parseErr) {
-                            // Not JSON, use as-is
-                        }
-
-                        if (missingFile) {
-                            this.log("Missing LaTeX file: " + missingFile, "error");
-                        }
-                        if (hint) {
-                            this.log("Hint: " + hint, "error");
-                        }
-                        if (latexLogs) {
-                            this.log("LaTeX log: " + latexLogs.substring(0, 500), "error");
-                        }
-                        throw new Error(errorMsg);
-                    }
-
-                    this.pdfBinary = data.value;
+                    this.pdfBinary = data;
                     this.compileStatus = "success";
                     this.log("LaTeX compiled successfully", "success");
-                } catch (e) {
+                    return true;
+                } catch (error) {
+                    this.handleUnauthorized(error && error.statusCode);
+
+                    let errorMsg = this.errorText(error);
+                    let latexLogs = "";
+
+                    try {
+                        const errorInfo = JSON.parse(errorMsg);
+                        errorMsg = errorInfo.message || errorMsg;
+                        if (errorInfo.missingFile) {
+                            this.log("Missing LaTeX file: " + errorInfo.missingFile, "error");
+                        }
+                        if (errorInfo.hint) {
+                            this.log("Hint: " + errorInfo.hint, "error");
+                        }
+                        latexLogs = errorInfo.excerpt || errorInfo.stderr || errorInfo.stdout || "";
+                    } catch (parseErr) {
+                        // Not JSON, use the raw status message.
+                    }
+
+                    if (latexLogs) {
+                        this.log("LaTeX log: " + latexLogs.substring(0, 500), "error");
+                    }
+
                     this.compileStatus = "error";
-                    this.log("Compilation error: " + e.message, "error");
-                    throw e;
+                    this.log("Compilation error: " + errorMsg, "error");
+                    return false;
                 } finally {
                     this.compileLoading = false;
                 }
@@ -172,7 +200,7 @@
                 this.log(`Sending prompt to ${model}...`, "info");
 
                 try {
-                    const { data, error } = await useFetch("/api/llmgenerate", {
+                    const data = await this.requestJson("/api/llmgenerate", {
                         method: "post",
                         body: {
                             llmPrompt: this.llmPrompt,
@@ -180,28 +208,22 @@
                             provider: this.getSelectedProvider(),
                             thinking: this.thinkingPayload()
                         }
-                    })
+                    });
 
-                    if (error.value) {
-                        if (this.handleUnauthorized(error.value.statusCode)) {
-                            throw new Error("Session expired");
-                        }
-                        throw new Error(error.value.statusMessage || "LLM request failed");
-                    }
-
-                    this.texSource = data.value;
+                    this.texSource = data;
                     this.llmStatus = "success";
                     this.log(`Received response from ${model}`, "success");
-                    this.log("LaTeX generated (" + data.value.length + " chars)", "success");
-
-                    await this.compileTexSource();
-                } catch (e) {
+                    this.log("LaTeX generated (" + data.length + " chars)", "success");
+                } catch (error) {
+                    this.handleUnauthorized(error && error.statusCode);
                     this.llmStatus = "error";
-                    this.log("LLM error: " + e.message, "error");
-                    throw e;
+                    this.log("LLM error: " + this.errorText(error), "error");
+                    return;
                 } finally {
                     this.llmResponseLoaded = true;
                 }
+
+                await this.compileTexSource();
             },
 
             async llmIterate() {
@@ -216,7 +238,7 @@
                         ? `Here is the current LaTeX:\n\`\`\`latex\n${this.texSource}\n\`\`\`\n\nUser prompt: ${this.llmPrompt}`
                         : this.llmPrompt;
 
-                    const { data, error } = await useFetch("/api/llmgenerate", {
+                    const data = await this.requestJson("/api/llmgenerate", {
                         method: "post",
                         body: {
                             llmPrompt: prompt,
@@ -224,28 +246,22 @@
                             provider: this.getSelectedProvider(),
                             thinking: this.thinkingPayload()
                         }
-                    })
+                    });
 
-                    if (error.value) {
-                        if (this.handleUnauthorized(error.value.statusCode)) {
-                            throw new Error("Session expired");
-                        }
-                        throw new Error(error.value.statusMessage || "LLM request failed");
-                    }
-
-                    this.texSource = data.value;
+                    this.texSource = data;
                     this.llmStatus = "success";
                     this.log(`Received iteration response from ${model}`, "success");
-                    this.log("LaTeX updated (" + data.value.length + " chars)", "success");
-
-                    await this.compileTexSource();
-                } catch (e) {
+                    this.log("LaTeX updated (" + data.length + " chars)", "success");
+                } catch (error) {
+                    this.handleUnauthorized(error && error.statusCode);
                     this.llmStatus = "error";
-                    this.log("LLM iteration error: " + e.message, "error");
-                    throw e;
+                    this.log("LLM iteration error: " + this.errorText(error), "error");
+                    return;
                 } finally {
                     this.llmResponseLoaded = true;
                 }
+
+                await this.compileTexSource();
             },
 
         }
@@ -379,7 +395,7 @@
             <div v-if="logs.length === 0" class="p-3 text-muted">No logs yet</div>
             <div v-else class="p-2">
               <div
-                v-for="(log, index) in logs"
+                v-for="(log, index) in displayLogs"
                 :key="index"
                 class="log-entry"
                 :class="log.type"
