@@ -131,8 +131,14 @@ limits, and a persistent named volume for the SQLite database.
 ### Development
 
 ```bash
+npm run dev            # Local, at http://localhost:3000
+# or in Docker:
 docker compose up --build
 ```
+
+The dev service reads the same `.env` as local development and keeps its SQLite
+database in the `freeleaf-dev-data` volume, so it never lands in the working
+tree. It is published on host port **5007**.
 
 ## Commands
 
@@ -140,9 +146,24 @@ docker compose up --build
 |---------|-------------|
 | `npm run dev` | Start dev server |
 | `npm run build` | Production build |
+| `npm run build:tmp` | Build in a throwaway `/tmp` dir (keeps `node_modules`/output out of the repo) |
 | `npm run preview` | Preview production build |
 | `npm run test` | Run tests (watch mode) |
 | `npm run test:run` | Run tests once |
+| `npm run test:tmp` | Build + test once inside `/tmp` (see below) |
+
+### Building off-tree
+
+To avoid filling the working directory with `node_modules`/`.nuxt`/`.output`, run
+the build (and tests) in `/tmp`:
+
+```bash
+npm run build:tmp   # npm ci + nuxt build in a temporary dir, then removed
+npm run test:tmp    # same, plus npm run test:run
+```
+
+Set `FREELEAF_BUILD_DIR=/tmp/freeleaf` to keep the directory around instead of
+deleting it. `.env` is deliberately not copied into the temp tree.
 
 ## Testing
 

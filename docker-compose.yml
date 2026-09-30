@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   freeleaf:
     build:
@@ -8,10 +6,28 @@ services:
     ports:
       - "5007:3000"
     environment:
+      - PORT=3000
+      - HOST=0.0.0.0
       - OPENROUTER_KEY=${OPENROUTER_KEY}
       - DEEPSEEK_KEY=${DEEPSEEK_KEY}
-      - USERS=${USERS}
+      - SESSION_SECRET=${SESSION_SECRET}
+      - SEED_USER=${SEED_USER:-nikola}
+      - SEED_PASSWORD=${SEED_PASSWORD}
+      - SEED_FORCE=${SEED_FORCE:-false}
+      - COOKIE_SECURE=${COOKIE_SECURE:-false}
+      - USERS_DB_PATH=/app/data/users.db
+      - RATE_LIMIT_MAX=${RATE_LIMIT_MAX:-30}
+      - RATE_LIMIT_WINDOW_MS=${RATE_LIMIT_WINDOW_MS:-60000}
+      - LOGIN_RATE_LIMIT_MAX=${LOGIN_RATE_LIMIT_MAX:-10}
+      - LOGIN_RATE_LIMIT_WINDOW_MS=${LOGIN_RATE_LIMIT_WINDOW_MS:-900000}
+      - XELATEX_TIMEOUT_MS=${XELATEX_TIMEOUT_MS:-20000}
+      - MAX_TEX_BYTES=${MAX_TEX_BYTES:-200000}
     volumes:
       - .:/app
       - /app/node_modules
+      # Keep the SQLite DB out of the bind-mounted working tree.
+      - freeleaf-dev-data:/app/data
     restart: unless-stopped
+
+volumes:
+  freeleaf-dev-data:
