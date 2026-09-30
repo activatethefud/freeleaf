@@ -12,9 +12,11 @@ SQLite user store.
 ```bash
 npm run dev        # Start dev server at http://localhost:3000
 npm run build      # Production build
+npm run build:tmp  # Build in a throwaway /tmp dir (no node_modules in the repo)
 npm run preview    # Preview production build
 npm run test       # Run tests in watch mode
 npm run test:run   # Run tests once
+npm run test:tmp   # Build + test once inside /tmp
 ```
 
 ## Docker
