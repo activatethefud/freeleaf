@@ -100,6 +100,12 @@ describe('LaTeX log parsing', () => {
             expect(info.kind).toBe('overfull')
         })
 
+        it('prefers a fatal error over an overfull warning', () => {
+            const info = parseLatexLog('! Something weird happened\nOverfull \\hbox (12.0pt too wide)')
+            expect(info.kind).toBe('unknown')
+            expect(info.message).toContain('Something weird')
+        })
+
         it('prefers a missing file over a later emergency stop', () => {
             const info = parseLatexLog(CTEX_ERROR_LOG)
             expect(info.kind).toBe('missing-file')

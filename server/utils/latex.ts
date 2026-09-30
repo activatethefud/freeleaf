@@ -137,7 +137,11 @@ export function parseLatexLog(log: string): LatexErrorInfo {
         };
     }
 
-    if (/Overfull \\[hv]box/i.test(log)) {
+    // Overfull boxes are warnings, not failures. Only surface one as the cause
+    // when the log contains no real fatal error marker (`! ...`); otherwise the
+    // warning would mask the actual error further up the transcript.
+    const hasFatalError = /^!\s/m.test(log);
+    if (!hasFatalError && /Overfull \\[hv]box/i.test(log)) {
         return {
             kind: 'overfull',
             message: 'Overfull box detected during compilation.',
